@@ -1,4 +1,5 @@
 # GetAd
+[![GetAd CI/CD](https://github.com/teodorakruniic/GetAd/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/teodorakruniic/GetAd/actions/workflows/ci-cd.yml)
 
 **GetAd** je spletna platforma za tekmovanja v AI video oglasih. Podjetja objavijo natečaj (quest) z opisom želenega videa, referenčnim gradivom, nagrado in rokom. Ustvarjalci z AI orodji po lastni izbiri pripravijo video in ga oddajo. Administrator pregleda queste in oddaje, po izteku roka pa podjetje izbere zmagovalca.
 
@@ -112,3 +113,173 @@ Razvoj poteka po strategiji **GitHub Flow**:
 4. Po pregledu se pull request združi, veja se izbriše.
 
 Veja `main` je zaščitena: neposredni push, prisilno prepisovanje zgodovine in brisanje niso dovoljeni.
+
+
+## CI/CD
+
+Projekt uporablja GitHub Actions za avtomatizirano preverjanje kode in uvajanje aplikacije.
+
+### Produkcijsko okolje
+
+- Frontend: https://getad-frontend.onrender.com
+- Backend: https://getad.onrender.com
+- Preverjanje delovanja API-ja: https://getad.onrender.com/api/health
+- Podatkovna baza: PostgreSQL (Neon)
+- Gostovanje: Render
+
+### CI/CD pipeline
+
+Workflow je definiran v `.github/workflows/ci-cd.yml`.
+
+Pipeline se sproži ob vsakem pull requestu v vejo `main` in ob vsakem pushu v `main`.
+
+**Lint**
+- Preveri kakovost kode frontenda in backenda z ESLint.
+
+**Build**
+- Namesti odvisnosti z `npm ci`.
+- Zgradi frontend z Vite.
+- Pripravi backend za objavo.
+- Shrani frontend in backend kot GitHub Actions artefakta.
+
+**Test**
+- Izvede avtomatizirane teste frontenda in backenda.
+- Ustvari poročili o pokritosti kode.
+- Shrani poročili kot GitHub Actions artefakta.
+
+**Deploy**
+- Izvede se samo ob pushu v vejo `main`.
+- Začne se šele po uspešnih opravilih lint, build in test.
+- Uporablja GitHub environment `production`.
+- Prenese pripravljena build artefakta.
+- Prek Render Deploy Hooks sproži objavo frontenda in backenda.
+
+Render trenutno ob objavi ponovno izvede svoje build ukaze, zato prenesena GitHub Actions artefakta še nista neposredno uporabljena za produkcijsko objavo.
+
+### Varnost in nastavitve
+
+Veja `main` je zaščitena z obveznimi preverjanji lint, build in test.
+
+Zaupni podatki za sprožitev objave so shranjeni v GitHub environment secrets:
+- `RENDER_FRONTEND_DEPLOY_HOOK`
+- `RENDER_BACKEND_DEPLOY_HOOK`
+
+Produkcijske nastavitve, kot so `DATABASE_URL`, `JWT_SECRET` in `VITE_API_URL`, so nastavljene v okolju Render.
+
+## Agentno programiranje
+
+Pri razvoju projekta uporabljamo Codex CLI, ki omogoča agentno programiranje neposredno v terminalu.
+
+### Namestitev in zagon
+
+Namestitev Codex CLI:
+
+```bash
+npm install -g @openai/codex
+```
+
+Preverjanje različice:
+
+```bash
+codex --version
+```
+
+Zagon iz korenskega direktorija projekta GetAd:
+
+```bash
+codex
+```
+
+Pri prvem zagonu se uporabnik prijavi in potrdi zaupanje v projekt.
+
+Pri implementaciji US-16 smo uporabili:
+- Orodje: Codex CLI 0.172.0.
+- Model: GPT-6.2-Sol.
+- Reasoning effort: low.
+
+### Konfiguracijske datoteke
+
+| Datoteka | Namen |
+|---|---|
+| `AGENTS.md` | Navodila, pravila in omejitve za agenta |
+| `.agents/skills/add-api-endpoint/SKILL.md` | Dodajanje in spreminjanje API končnih točk |
+| `.agents/skills/write-tests/SKILL.md` | Pisanje in izvajanje testov |
+| `.codex/config.toml` | Konfiguracija sandboxa in MCP strežnika |
+| `.codex/rules/default.rules` | Prepoved določenih nevarnih ukazov |
+| `.codex/hooks.json` | Konfiguracija samodejnega lint hooka |
+| `.codex/hooks/lint-changed.mjs` | Lint spremenjenih JavaScript datotek |
+| `docs/specs/` | Specifikacije, načrti in izvedbene naloge |
+
+### Skills
+
+Projekt vsebuje dva ponovno uporabna skilla:
+
+- `add-api-endpoint` – navodila za implementacijo API končnih točk, validacijo podatkov, avtorizacijo in testiranje.
+- `write-tests` – navodila za pisanje frontend, backend in integracijskih testov.
+
+Pri implementaciji US-16 sta bila uporabljena oba skilla.
+
+### Varnost in samodejno preverjanje
+
+Agent uporablja workspace-write sandbox z omejenim omrežnim dostopom in potrjevanjem ukazov.
+
+Varnostna pravila prepovedujejo določene nevarne ukaze, kot so `git push --force`, `git reset --hard`, `git clean -fd` in `rm -rf`.
+
+Po spremembah JavaScript datotek lint hook samodejno preveri spremenjene datoteke.
+
+Delovanje pravil je bilo preverjeno z ukazom `execpolicy check`, delovanje hooka pa z namerno lint napako.
+
+Agent ne sme uporabljati produkcijske baze ali brati občutljivih datotek. Zaradi omejitev Windows sandboxa tehnična prepoved branja datotek `.env` ni potrjena.
+
+### MCP strežnik
+
+Projekt uporablja Playwright MCP za delo z brskalnikom in preverjanje uporabniškega vmesnika.
+
+Konfiguracija je shranjena v `.codex/config.toml` in ne vsebuje gesel ali dostopnih žetonov.
+
+Povezavo preverimo v Codex CLI z ukazom:
+
+```text
+/mcp
+```
+
+Playwright MCP je bil uporabljen za:
+- Odpiranje obstoječe spletne aplikacije GetAd.
+- Preverjanje uporabniškega vmesnika.
+- Testiranje iskanja, filtriranja, razvrščanja in paginacije.
+
+Pri testiranju nove funkcionalnosti so bili uporabljeni posnemani API odgovori.
+
+### Spec-driven razvoj
+
+Nova funkcionalnost US-16 omogoča iskanje questov po ključnih besedah.
+
+Razvoj je potekal po naslednjih korakih:
+
+1. Priprava uporabniške zgodbe in sprejemnih kriterijev.
+2. Priprava tehničnega načrta z agentom.
+3. Ročni pregled in potrditev načrta.
+4. Razdelitev implementacije na manjše naloge.
+5. Implementacija funkcionalnosti in testov z agentom.
+6. Samodejno preverjanje kakovosti kode.
+7. Ročni pregled implementacije in dodatni popravki.
+8. Priprava pull requesta.
+
+Dokumentacija funkcionalnosti:
+
+- [Specifikacija](docs/specs/001-quest-search/spec.md)
+- [Tehnični načrt](docs/specs/001-quest-search/plan.md)
+- [Izvedbene naloge](docs/specs/001-quest-search/tasks.md)
+
+### Rezultati preverjanja
+
+- Backend: 38 uspešnih testov.
+- Frontend: 15 uspešnih testov.
+- Backend in frontend lint: uspešno.
+- Frontend build: uspešno.
+- Playwright MCP: uspešno.
+- Integracijski test z izolirano lokalno PostgreSQL bazo: uspešno pred zadnjimi popravki.
+
+Pri frontend lint preverjanju sta ostali dve opozorili v generiranih datotekah coverage.
+
+Na podlagi izkušenj med implementacijo smo dopolnili AGENTS.md in oba skilla z dodatnimi pravili za validacijo, časovne pasove, varno testiranje in regresijske teste.
