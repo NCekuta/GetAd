@@ -29,6 +29,12 @@ Zagotoviti kakovost novih funkcionalnosti in preprečiti regresijske napake.
 - Ne uporabljaj produkcijske baze.
 - Ne odstranjuj obstoječih testov zaradi neuspešnega izvajanja.
 - Ne spreminjaj pričakovanih rezultatov samo zato, da testi uspejo.
+- Integracijske teste izvajaj v izolirani lokalni testni bazi.
+- Pred povezovanjem preveri naslov in ime testne baze.
+- Prepreči samodejno nalaganje produkcijskih datotek .env.
+- Po testiranju odstrani testne podatke in ustavi začasne vsebnike.
+- Dodaj regresijske teste za napake, odkrite pri ročnem pregledu.
+- Ločeno poročaj o mock testih, integracijskih testih in preskočenih testih.
 
 ## Preverjanje frontenda
 

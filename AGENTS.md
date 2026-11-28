@@ -1,108 +1,57 @@
-# AGENTS.md
-
+﻿# AGENTS.md
 ## Opis projekta
-
-GetAd je spletna platforma za povezovanje podjetij in ustvarjalcev vsebin. Podjetja objavljajo queste, ustvarjalci oddajajo vsebine, administratorji pa skrbijo za moderacijo.
-
+GetAd je spletna platforma, kjer podjetja objavljajo queste, ustvarjalci oddajajo vsebine, administratorji pa skrbijo za moderacijo.
 ## Tehnološki sklad
-
 - Frontend: React, Vite, Tailwind CSS, JavaScript.
 - Backend: Node.js, Express, JavaScript.
-- Podatkovna baza: PostgreSQL (Neon).
-- ORM: Prisma.
+- Podatkovna baza: PostgreSQL (Neon), Prisma ORM.
 - Avtentikacija: JWT.
 - Testiranje: Vitest.
 - Lint: ESLint.
 - CI/CD: GitHub Actions, Docker, GHCR in Render.
-
 ## Struktura projekta
-
-- `frontend/` – uporabniški vmesnik.
 - `frontend/src/` – izvorna koda frontenda.
-- `backend/` – strežniški del aplikacije.
 - `backend/src/` – izvorna koda backenda.
+- `backend/tests/` – backend testi.
 - `backend/prisma/` – podatkovni model, migracije in seed.
 - `docs/` – projektna dokumentacija.
 - `docs/adr/` – arhitekturne odločitve.
 - `docs/wireframes/` – skice uporabniškega vmesnika.
-- `docs/specs/` – specifikacije novih funkcionalnosti.
+- `docs/specs/` – specifikacije, načrti in naloge.
 - `.agents/skills/` – navodila za ponovljive postopke.
+- `.codex/` – konfiguracija agenta, pravila, hook in MCP.
 - `.github/workflows/` – CI/CD cevovod.
-
 ## Namestitev
-
-Frontend:
-
-    cd frontend
+Frontend (v direktoriju `frontend/`):
     npm ci
-
-Backend:
-
-    cd backend
+Backend (v direktoriju `backend/`):
     npm ci
     npx prisma generate
-
 ## Lokalni zagon
-
-Frontend:
-
-    cd frontend
+V direktorijih `frontend/` in `backend/` izvedi:
     npm run dev
-
-Backend:
-
-    cd backend
-    npm run dev
-
-Za lokalni zagon uporabi lokalno oziroma razvojno okolje. Ne uporabljaj produkcijske baze za razvoj ali testiranje.
-
+Uporabljaj samo lokalno oziroma razvojno okolje.
 ## Preverjanje kakovosti
-
 Frontend:
-
-    cd frontend
     npm run lint
     npm run test
     npm run build
-
 Backend:
-
-    cd backend
     npm run lint
     npm run test
-
-Pokritost testov:
-
+Pokritost testov po potrebi:
     npm run test:coverage
-
 Ukaze izvajaj iz ustreznega direktorija.
-
 ## Projektna dokumentacija
-
 Pred implementacijo nove funkcionalnosti preberi:
-
 - `docs/01-zasnova-resitve.md`
 - `docs/02-funkcionalnosti-in-obseg.md`
 - `docs/05-uporabniske-zgodbe.md`
-
-Pri spremembah podatkovnega modela preberi:
-
-- `docs/03-podatkovni-model.md`
-
-Pri arhitekturnih spremembah preberi:
-
-- `docs/04-arhitektura-in-tehnoloski-sklad.md`
-- ustrezne odločitve v `docs/adr/`
-
-Pri spremembah uporabniškega vmesnika preberi:
-
-- `docs/06-wireframes.md`
-- ustrezne skice v `docs/wireframes/`
-
-Pred implementacijo nove funkcionalnosti preberi tudi njeno specifikacijo, načrt in seznam nalog v `docs/specs/`.
-
+- Ustrezne datoteke `spec.md`, `plan.md` in `tasks.md` v `docs/specs/`.
+Pri spremembah podatkovnega modela preberi `docs/03-podatkovni-model.md`.
+Pri arhitekturnih spremembah preberi `docs/04-arhitektura-in-tehnoloski-sklad.md` in ustrezne ADR-je v `docs/adr/`.
+Pri spremembah uporabniškega vmesnika preberi `docs/06-wireframes.md` in ustrezne skice v `docs/wireframes/`.
 ## Konvencije kodiranja
-
 - Uporabljaj JavaScript in ES module.
 - Za spremenljivke in funkcije uporabljaj camelCase.
 - Za React komponente uporabljaj PascalCase.
@@ -111,63 +60,52 @@ Pred implementacijo nove funkcionalnosti preberi tudi njeno specifikacijo, načr
 - Upoštevaj obstoječo strukturo in slog kode.
 - Izogibaj se podvajanju kode.
 - Preverjaj vhodne podatke in uporabniška dovoljenja.
+- Upoštevaj numerične omejitve podatkovne baze in ORM-a.
+- Pri datumih upoštevaj obstoječo uporabo časovnih pasov.
 - Ohrani obstoječo avtentikacijo in avtorizacijo.
-- Ne dodajaj nepotrebnih odvisnosti.
-
+- Nove odvisnosti dodajaj samo s potrditvijo uporabnika.
 ## Postopek dela
-
-1. Preberi ustrezno dokumentacijo.
-2. Preglej obstoječo implementacijo.
-3. Uporabi ustrezen skill iz `.agents/skills/`.
+1. Preberi ustrezno dokumentacijo in obstoječo implementacijo.
+2. Uporabi ustrezen skill iz `.agents/skills/`.
+3. Pripravi načrt in naloge ter počakaj na potrditev načrta.
 4. Implementiraj samo zahtevane spremembe.
-5. Dodaj ali posodobi teste.
+5. Dodaj ali posodobi teste, vključno z robnimi primeri.
 6. Samostojno zaženi lint in teste za frontend in backend.
 7. Preveri frontend build.
-8. Poročaj o spremembah in rezultatih preverjanja.
-
-Ne označi naloge kot zaključene, če preverjanja niso uspešna. Če preverjanja ni mogoče izvesti, navedi razlog.
-
+8. Poročaj o spremembah, uporabljenih skillih in rezultatih.
+Ne označi naloge kot zaključene, če preverjanja niso uspešna.
+Navedi neuspešna ali preskočena preverjanja in razloge zanje.
+Ločeno poročaj o testih z mock podatki in dejanski podatkovni bazi.
 ## Varnostne omejitve
-
 Brez izrecne potrditve uporabnika ne spreminjaj:
-
 - `.github/workflows/`
 - `backend/prisma/migrations/`
 - `backend/prisma/schema.prisma`
 - `backend/prisma/seed.js`
-- konfiguracij Dockerja in produkcijskega okolja
-- konfiguracij avtentikacije in avtorizacije
-- konfiguracij agenta in varnostnih pravil
-
-Ne beri ali spreminjaj datotek `.env`, zasebnih ključev, gesel in dostopnih žetonov. Za pregled potrebnih okoljskih spremenljivk uporabi `.env.example`, če obstaja.
-
+- Konfiguracij Dockerja in produkcijskega okolja.
+- Konfiguracij avtentikacije in avtorizacije.
+- Konfiguracij agenta in varnostnih pravil.
+Ne beri ali spreminjaj datotek `.env`, zasebnih ključev, gesel in dostopnih žetonov. Uporabi `.env.example`.
 Ne izvajaj nevarnih ukazov, kot so `rm -rf`, `git reset --hard`, `git clean -fd` ali `git push --force`.
-
-Ne izvajaj destruktivnih operacij nad podatkovno bazo. Ne dostopaj do produkcijske baze.
-
-Uporabljaj omejeno izvajalno okolje (sandbox). Ne obidi varnostnih omejitev.
-
-### Tehnična varnostna konfiguracija
-
-- `.codex/config.toml` – workspace-write sandbox,
-  omejen omrežni dostop in potrjevanje ukazov.
-- `.codex/rules/default.rules` – prepoved nevarnih ukazov.
-- `.codex/hooks.json` – samodejno izvajanje lint preverjanja.
-- `.codex/hooks/lint-changed.mjs` – preverjanje spremenjenih
-  JavaScript datotek.
-
-Pravila za nevarne ukaze so preverjena z execpolicy check.
-Lint hook je preverjen z namerno napako no-unused-vars.
-
-Datoteka backend/.env je izključena iz Git repozitorija.
-Zaradi omejitev Windows sandboxa tehnična prepoved
-branja datoteke .env trenutno ni potrjena.
-
+Ne dostopaj do produkcijske baze in ne izvajaj destruktivnih operacij.
+Integracijske teste izvajaj samo v izolirani lokalni testni bazi z ločeno povezavo in testnimi podatki.
+Uporabljaj sandbox in ne obidi varnostnih omejitev.
+Pred potrditvijo izvajanja kode prek MCP uporabniku prikaži celotno kodo.
+### Tehnična konfiguracija
+- `.codex/config.toml` – workspace-write sandbox, omejen omrežni dostop, potrjevanje ukazov in Playwright MCP.
+- `.codex/rules/default.rules` – prepoved določenih nevarnih ukazov.
+- `.codex/hooks.json` – samodejno izvajanje lint hooka.
+- `.codex/hooks/lint-changed.mjs` – lint spremenjenih JavaScript datotek.
+Pravila so preverjena z `execpolicy check`.
+Lint hook je preverjen z namerno napako `no-unused-vars`.
+Playwright MCP je preverjen z odpiranjem aplikacije in testiranjem vmesnika.
+Datoteka `backend/.env` je izključena iz Git repozitorija.
+Zaradi omejitev Windows sandboxa tehnična prepoved branja `.env` ni potrjena.
 ## Git
-
 - Delaj v ločeni funkcionalni veji.
 - Ne spreminjaj neposredno veje `main`.
 - Pripravi majhne in razumljive spremembe.
-- Ne izvajaj commitov, pushov ali združevanja brez potrditve uporabnika.
+- Ne ustvarjaj novih vej, commitov ali pushov brez potrditve.
+- Ne združuj vej brez potrditve uporabnika.
 - Ohrani delujoč CI/CD cevovod.
 - Končne spremembe mora uporabnik ročno pregledati.
