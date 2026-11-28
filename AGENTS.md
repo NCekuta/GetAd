@@ -147,6 +147,22 @@ Ne izvajaj destruktivnih operacij nad podatkovno bazo. Ne dostopaj do produkcijs
 
 Uporabljaj omejeno izvajalno okolje (sandbox). Ne obidi varnostnih omejitev.
 
+### Tehnična varnostna konfiguracija
+
+- `.codex/config.toml` – workspace-write sandbox,
+  omejen omrežni dostop in potrjevanje ukazov.
+- `.codex/rules/default.rules` – prepoved nevarnih ukazov.
+- `.codex/hooks.json` – samodejno izvajanje lint preverjanja.
+- `.codex/hooks/lint-changed.mjs` – preverjanje spremenjenih
+  JavaScript datotek.
+
+Pravila za nevarne ukaze so preverjena z execpolicy check.
+Lint hook je preverjen z namerno napako no-unused-vars.
+
+Datoteka backend/.env je izključena iz Git repozitorija.
+Zaradi omejitev Windows sandboxa tehnična prepoved
+branja datoteke .env trenutno ni potrjena.
+
 ## Git
 
 - Delaj v ločeni funkcionalni veji.
