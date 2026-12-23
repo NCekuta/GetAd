@@ -1,6 +1,6 @@
 import { execFileSync, fork } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cpSync, mkdtempSync, realpathSync, rmSync, lstatSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync, lstatSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -8,7 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { connection, database, host, localOrigin, user } from '../helpers/environment.js';
 
 const root = resolve(import.meta.dirname, '../..');
-const upgrade = process.argv.includes('--upgrade');
+const playwright = process.argv[2] === '--playwright';
+const upgrade = !playwright && process.argv.includes('--upgrade');
 const children = [];
 const used = new Set();
 async function freePort(start) {
@@ -85,6 +86,10 @@ async function start(folder, origin) {
 }
 
 try {
+  if (playwright) {
+    copy('e2e/tests');
+    copy('e2e/fixtures');
+  }
   for (const folder of ['backend', 'frontend', 'e2e']) {
     for (const file of ['package.json', 'package-lock.json']) copy(`${folder}/${file}`);
   }
@@ -125,7 +130,20 @@ try {
   } else {
     await start('backend', localOrigin(port));
     await start('frontend', localOrigin(webPort));
-    check('health');
+    if (playwright) {
+      try {
+        run('e2e', 'node_modules/@playwright/test/cli.js', 'test', ...process.argv.slice(3));
+      } finally {
+        // Posnetki in poročilo morajo preživeti tudi neuspešen zagon.
+        for (const folder of ['test-results', 'playwright-report']) {
+          const source = join(work, 'e2e', folder);
+          if (existsSync(source)) cpSync(source, join(root, 'e2e', folder, basename(work)), { recursive: true });
+        }
+        console.log('Rezultati:', basename(work));
+      }
+    } else {
+      check('health');
+    }
     if (process.argv.includes('--quality')) {
       for (const folder of ['frontend', 'backend']) {
         for (const script of ['lint', 'test']) run(folder, npm, 'run', script);

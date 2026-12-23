@@ -38,12 +38,16 @@ Skript `setup/local.js` ob vsakem zagonu sam izbere prosta vrata, ustvari začas
 
 ## Faza 4 – Scenariji v e2e/tests/
 
-- [ ] T17 E2E-01 v `auth.spec.js`.
-- [ ] T18 E2E-02 v `quest-approval.spec.js`.
-- [ ] T19 E2E-03 v `quest-search.spec.js`.
-- [ ] T20 Pripraviti veljaven majhen MP4.
-- [ ] T21 E2E-04 v `submission.spec.js`.
-- [ ] T22 E2E-05 v `submission-feedback.spec.js`.
+- [x] T17 E2E-01 v `auth.spec.js`.
+- [x] T18 E2E-02 v `quest-approval.spec.js`.
+- [x] T19 E2E-03 v `quest-search.spec.js`.
+- [x] T20 Pripraviti veljaven majhen MP4.
+- [x] T21 E2E-04 v `submission.spec.js`.
+- [x] T22 E2E-05 v `submission-feedback.spec.js`.
+
+Iz imenika `e2e/` z delujočim Dockerjem zaženemo `npm test`. Chromium z orodji za snemanje pred prvo uporabo namestimo z `npx playwright install chromium` po `npm ci`. Posamezen scenarij izberemo na primer z `npm test -- auth.spec.js`. Vsak zagon pripravi svojo kopijo aplikacije in bazo. Testi z več vlogami uporabijo isto stran ter se med vlogami odjavijo in ponovno prijavijo.
+
+Vseh pet scenarijev je uspelo samostojno in v skupnem zagonu na PostgreSQL 17 s Chromiumom. Poročilo posameznega zagona se ohrani v `playwright-report/<oznaka-zagona>/index.html`, posnetki neuspešnih testov pa v `test-results/<oznaka-zagona>/`. Testni MP4 prikazuje premik rumenega kroga na modrem ozadju in nima zvoka.
 
 ## Faza 5 – CI po ločeni potrditvi
 

@@ -6,7 +6,7 @@
   "scripts": {
     "check:local": "node setup/local.js",
     "check:guard": "node --test helpers/environment.test.js",
-    "test": "playwright test"
+    "test": "node setup/local.js --playwright"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"
