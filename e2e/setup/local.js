@@ -28,11 +28,13 @@ async function freePort(start) {
   throw new Error('Ni prostih vrat.');
 }
 
-const dbPort = await freePort(5433);
+// GitHub Actions upravlja življenjski cikel PostgreSQL service containerja.
+const service = playwright && process.env.GITHUB_ACTIONS === 'true';
+const dbPort = service ? process.env.E2E_SERVICE_PORT : await freePort(5433);
 const port = await freePort(3000);
 const webPort = await freePort(5173);
 const secret = () => randomBytes(32).toString('hex');
-const password = secret();
+const password = service ? process.env.E2E_SERVICE_PASSWORD : secret();
 const url = `postgresql://${user}:${password}@${host}:${dbPort}/${database}`;
 const system = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
   /^(path|pathext|systemroot|comspec|temp|tmp|userprofile|appdata|localappdata|home|windir|programfiles|systemdrive)$/i.test(key)));
@@ -40,6 +42,7 @@ const env = {
   ...system, NODE_ENV: 'test', E2E_DB_PORT: dbPort, DATABASE_URL: url, E2E_DATABASE_URL: url,
   PORT: port, E2E_WEB_PORT: webPort, VITE_API_URL: '', JWT_SECRET: secret(),
   PRISMA_SKIP_POSTINSTALL_GENERATE: '1',
+  ...(service && { CI: 'true' }),
 };
 connection(env);
 console.log(`PostgreSQL ${dbPort}, Express ${port}, Vite ${webPort}`);
@@ -85,6 +88,23 @@ async function start(folder, origin) {
   throw new Error(`Zagon ni uspel: ${folder}`);
 }
 
+async function startLocalDatabase() {
+  container = docker(['run', '--rm', '-d', '--name', 'getad-e2e-' + secret().slice(0, 10),
+    '-p', `${host}:${dbPort}:5432`, '-e', 'POSTGRES_PASSWORD', '-e', 'POSTGRES_USER=' + user,
+    '-e', 'POSTGRES_DB=' + database, 'postgres:17'], { env: { ...system, POSTGRES_PASSWORD: password } });
+  if (!/^[a-f0-9]{64}$/.test(container)) throw new Error('Neveljaven ID vsebnika.');
+  console.log('Začasni PostgreSQL', container.slice(0, 12));
+  for (let i = 0; ; i++) {
+    try {
+      docker(['exec', container, 'pg_isready', '-h', host, '-U', user, '-d', database]);
+      break;
+    } catch (err) {
+      if (i >= 60 || interrupted) throw err;
+      await delay(500);
+    }
+  }
+}
+
 try {
   if (playwright) {
     copy('e2e/tests');
@@ -102,20 +122,7 @@ try {
     copy(migrations + '/20261108131127_init');
   } else copy(migrations);
 
-  container = docker(['run', '--rm', '-d', '--name', 'getad-e2e-' + secret().slice(0, 10),
-    '-p', `${host}:${dbPort}:5432`, '-e', 'POSTGRES_PASSWORD', '-e', 'POSTGRES_USER=' + user,
-    '-e', 'POSTGRES_DB=' + database, 'postgres:17'], { env: { ...system, POSTGRES_PASSWORD: password } });
-  if (!/^[a-f0-9]{64}$/.test(container)) throw new Error('Neveljaven ID vsebnika.');
-  console.log('Začasni PostgreSQL', container.slice(0, 12));
-  for (let i = 0; ; i++) {
-    try {
-      docker(['exec', container, 'pg_isready', '-h', host, '-U', user, '-d', database]);
-      break;
-    } catch (err) {
-      if (i >= 60 || interrupted) throw err;
-      await delay(500);
-    }
-  }
+  if (!service) await startLocalDatabase();
   const npm = process.env.npm_execpath;
   for (const folder of upgrade ? ['backend'] : ['backend', 'frontend', 'e2e']) {
     run(folder, npm, 'ci', '--prefer-offline', '--no-audit', '--no-fund');

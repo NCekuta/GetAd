@@ -49,23 +49,27 @@ Iz imenika `e2e/` z delujočim Dockerjem zaženemo `npm test`. Chromium z orodji
 
 Vseh pet scenarijev je uspelo samostojno in v skupnem zagonu na PostgreSQL 17 s Chromiumom. Poročilo posameznega zagona se ohrani v `playwright-report/<oznaka-zagona>/index.html`, posnetki neuspešnih testov pa v `test-results/<oznaka-zagona>/`. Testni MP4 prikazuje premik rumenega kroga na modrem ozadju in nima zvoka.
 
-## Faza 5 – CI po ločeni potrditvi
+## Faza 5 – GitHub Actions
 
-- [ ] T23 Dodati samostojni E2E-job za PR v main.
-- [ ] T24 Nastaviti PostgreSQL service in preveriti pripravljenost.
+- [x] T23 Dodati samostojni E2E-job za PR v main.
+- [x] T24 Nastaviti PostgreSQL service in preveriti pripravljenost lokalno z enakim preverjanjem pg_isready.
 - [ ] T25 Namestiti pakete, migracije in Chromium na izvajalcu.
-- [ ] T26 Ohraniti izhodni status testov.
+- [x] T26 Ohraniti izhodni status testov. Lokalno preverjeno s kodama 1 in 0.
 - [ ] T27 Naložiti videoposnetke in izpostaviti URL artefakta.
-- [ ] T28 Pripraviti ločen job za komentar prvega PR.
+- [x] T28 Pripraviti ločen job za komentar prvega PR. Ustvarjanje in posodobitev preverjena s simulacijo API-ja.
 - [ ] T29 Preveriti dovoljenja, omejitve forkov in prehod na workflow_run.
-- [ ] T30 Preveriti nespremenjene pogoje produkcijske objave.
+- [x] T30 Preveriti nespremenjene pogoje produkcijske objave.
+
+Lokalni pregled z actionlint in primerjava s prejšnjo različico sta potrdila sintakso in nespremenjene obstoječe jobe. Vseh pet scenarijev je uspelo na Windows z lastnim vsebnikom in z ločeno zagnanim PostgreSQL 17. V drugem primeru je storitev po testih ostala zdrava do zunanjega čiščenja.
+
+T25, T27 in T29 ostajajo odprte do preverjanja na GitHubu. Na PR preverimo Ubuntu z Node.js 24, rezultat opravila, prenos HTML-poročila in vseh datotek WebM, posodobitev komentarja ter omejitve za forke. Za forke in Dependabot je predviden povzetek v Actions brez pisanja komentarja. Morebitni prehod na workflow_run ostaja ločena odločitev.
 
 ## Faza 6 – Preverjanje
 
 - [ ] T31 Zagnati vsak scenarij posebej.
 - [ ] T32 Ponoviti celoten paket trikrat.
 - [ ] T33 Spremeniti vrstni red izvajanja in preveriti neodvisnost.
-- [ ] T34 Z nadzorovano napako preveriti nastanek videa.
+- [x] T34 Z nadzorovano napako preveriti nastanek videa. E2E-05 je vrnil kodo 1 in ustvaril WebM ter HTML-poročilo. Po odstranitvi napake je vseh pet testov uspelo.
 - [ ] T35 Na testnem PR preveriti neuspeh, artefakt in komentar.
 - [ ] T36 Preveriti uspešen ponovni zagon in posodobitev komentarja.
 - [ ] T37 Zagnati lint in Vitest obeh delov aplikacije.
