@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { localOrigin } from './helpers/environment.js';
 
 export default defineConfig({
   testDir: './tests',
@@ -14,6 +15,7 @@ export default defineConfig({
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
   ],
   use: {
+    baseURL: process.env.E2E_WEB_PORT ? localOrigin(process.env.E2E_WEB_PORT) : undefined,
     video: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

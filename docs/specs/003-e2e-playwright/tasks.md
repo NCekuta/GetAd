@@ -19,13 +19,22 @@
 
 ## Faza 3 – Izolirano okolje
 
-- [ ] T10 Preveriti vrata in pripraviti namenski PostgreSQL.
-- [ ] T11 Preveriti zavrnitev neveljavnih povezav pred uvozom Prisma.
-- [ ] T12 Pripraviti izolirano kopijo na Windows brez datotek okolja in generiranega odjemalca.
-- [ ] T13 Generirati odjemalca in preveriti migracije na prazni ter predhodni shemi.
-- [ ] T14 Pripraviti enolične uporabnike, queste in roke.
-- [ ] T15 Zagotoviti čiščenje podatkov, datotek in lastnih storitev tudi ob napaki.
-- [ ] T16 Uskladiti lokalna vrata, proxy, preverjanje pripravljenosti in baseURL.
+- [x] T10 Preveriti vrata in pripraviti namenski PostgreSQL.
+- [x] T11 Preveriti zavrnitev neveljavnih povezav pred uvozom Prisma.
+- [x] T12 Pripraviti izolirano kopijo na Windows brez datotek okolja in generiranega odjemalca.
+- [x] T13 Generirati odjemalca in preveriti migracije na prazni ter predhodni shemi.
+- [x] T14 Pripraviti enolične uporabnike, queste in roke.
+- [x] T15 Zagotoviti čiščenje podatkov, datotek in lastnih storitev tudi ob napaki.
+- [x] T16 Uskladiti lokalna vrata, proxy, preverjanje pripravljenosti in baseURL.
+
+V imeniku `e2e/` na Windows z delujočim Dockerjem in npm zaženemo naslednja preverjanja.
+
+- `npm run check:guard` preveri varovala brez dostopa do baze.
+- `npm run check:local` pripravi začasno kopijo in PostgreSQL 17, izvede migracije ter preveri Express, Vite, Playwright baseURL in čiščenje podatkov.
+- `npm run check:local -- --quality` doda lint in Vitest obeh delov aplikacije ter frontend build. Osem integracijskih testov Vitest zahteva ločeno bazo `getad_test` in se tukaj preskoči.
+- `npm run check:local -- --upgrade` na novi bazi preveri nadgradnjo začetne sheme z obstoječo oddajo in omejitev dolžine komentarja.
+
+Skript `setup/local.js` ob vsakem zagonu sam izbere prosta vrata, ustvari začasne poverilnice ter na koncu ustavi svoje storitve in odstrani kopijo. V preverjenem zagonu so bila vrata 3000 zasedena. Express je uporabil 3001, Vite 5173 in PostgreSQL 5433. Preverjanje strežnikov uporablja HTTP brez odpiranja brskalnika.
 
 ## Faza 4 – Scenariji v e2e/tests/
 
