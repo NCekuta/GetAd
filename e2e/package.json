@@ -1,0 +1,14 @@
+{
+  "name": "getad-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:local": "node setup/local.js",
+    "check:guard": "node --test helpers/environment.test.js",
+    "test": "node setup/local.js --playwright"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
