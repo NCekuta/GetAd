@@ -53,12 +53,16 @@ export const uploadImage = singleFile('image', ['image/jpeg', 'image/png'], 5, '
 // Video oddaje: MP4, do 100 MB (US-04)
 export const uploadVideo = singleFile('video', ['video/mp4'], 100, 'Dovoljen je samo video MP4.');
 
-// Polna pot do shranjene datoteke (za pošiljanje odjemalcu)
-export function filePath(name) {
-  return path.join(UPLOAD_DIR, name);
+// Multer shrani samo ime datoteke. Tudi zapis iz baze mora ostati znotraj uploads.
+export function sendUpload(res, name) {
+  if (typeof name !== 'string' || !name || name.startsWith('.') ||
+      name.includes('\0') || /[\\/:]/.test(name)) {
+    return res.sendStatus(404);
+  }
+  return res.sendFile(name, { root: UPLOAD_DIR, dotfiles: 'deny' });
 }
 
 // Izbriše datoteko iz mape uploads
 export function deleteFile(name) {
-  fs.rmSync(filePath(name), { force: true });
+  fs.rmSync(path.join(UPLOAD_DIR, name), { force: true });
 }

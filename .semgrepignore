@@ -1,0 +1,12 @@
+# The default Semgrep list also skips test directories.
+node_modules/
+dist/
+build/
+backend-build/
+coverage/
+generated/
+.prisma/
+playwright-report/
+test-results/
+blob-report/
+megalinter-reports/

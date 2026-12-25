@@ -1,0 +1,362 @@
+name: GetAd CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+
+      - name: Lint frontend
+        run: npm run lint
+        working-directory: frontend
+
+      - name: Lint backend
+        run: npm run lint
+        working-directory: backend
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+            mcp-server/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+
+      - name: Install MCP server dependencies
+        run: npm ci
+        working-directory: mcp-server
+
+      - name: Build MCP server
+        run: npm run build
+        working-directory: mcp-server
+
+      - name: Build frontend
+        run: npm run build
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://getad.onrender.com
+
+      - name: Prepare backend artifact
+        run: |
+          mkdir -p backend-build
+          cp -r backend/src backend-build/
+          cp -r backend/prisma backend-build/
+          cp backend/package.json backend-build/
+          cp backend/package-lock.json backend-build/
+
+      - name: Upload frontend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/dist/
+          if-no-files-found: error
+
+      - name: Upload backend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-build
+          path: backend-build/
+          if-no-files-found: error
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend
+
+      - name: Test frontend with coverage
+        run: npm run test:coverage
+        working-directory: frontend
+
+      - name: Test backend with coverage
+        run: npm run test:coverage
+        working-directory: backend
+
+      - name: Upload frontend coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          if-no-files-found: ignore
+
+      - name: Upload backend coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/coverage/
+          if-no-files-found: ignore
+
+  e2e:
+    name: E2E - Playwright
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: getad_e2e_test
+          POSTGRES_USER: getad_e2e
+          # Public test-only value, confined to the disposable runner's loopback.
+          POSTGRES_PASSWORD: 000000000000000000000000${{ github.sha }}
+        ports:
+          - '127.0.0.1:5433:5432'
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U getad_e2e -d getad_e2e_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    outputs:
+      tests: ${{ steps.tests.outcome }}
+      video: ${{ steps.videos.outputs.artifact-url }}
+      report: ${{ steps.report.outputs.artifact-url }}
+      video_upload: ${{ steps.videos.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+            e2e/package-lock.json
+
+      - name: Check database guards and install Chromium
+        working-directory: e2e
+        run: |
+          npm run check:guard
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+
+      - name: Migrate isolated database and run Playwright
+        id: tests
+        working-directory: e2e
+        env:
+          E2E_SERVICE_PORT: '5433'
+          E2E_SERVICE_PASSWORD: 000000000000000000000000${{ github.sha }}
+        run: npm test
+
+      - name: Upload failed test videos
+        id: videos
+        if: failure() && hashFiles('e2e/test-results/**/*.webm') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-videos-${{ github.run_id }}-${{ github.run_attempt }}
+          path: e2e/test-results/**/*.webm
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Playwright HTML report
+        id: report
+        if: "!cancelled() && (steps.tests.outcome == 'success' || hashFiles('e2e/playwright-report/**/index.html') != '')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: e2e/playwright-report/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Summarize E2E run
+        if: always()
+        env:
+          RESULT: ${{ steps.tests.outcome }}
+          VIDEO: ${{ steps.videos.outcome }}
+        run: |
+          echo "Playwright — $RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$RESULT" != success && "$VIDEO" == skipped ]]; then
+            echo "Videoposnetek ni nastal. Preveri pripravo okolja in zagon brskalnika." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  e2e-comment:
+    name: E2E - PR comment
+    needs: e2e
+    if: >-
+      always() && github.event_name == 'pull_request' && github.base_ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' && needs.e2e.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    concurrency:
+      group: e2e-comment-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Update Playwright comment without checking out PR code
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          RESULT: ${{ needs.e2e.result }}
+          TESTS: ${{ needs.e2e.outputs.tests }}
+          VIDEO: ${{ needs.e2e.outputs.video }}
+          VIDEO_UPLOAD: ${{ needs.e2e.outputs.video_upload }}
+          REPORT: ${{ needs.e2e.outputs.report }}
+        with:
+          script: |
+            const { RESULT, TESTS, VIDEO, VIDEO_UPLOAD, REPORT } = process.env;
+            const repo = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const marker = '<!-- getad-playwright-e2e -->';
+            const run = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`;
+            const artifact = url => url?.startsWith(run + '/artifacts/') &&
+              /^\d+$/.test(url.slice((run + '/artifacts/').length));
+            const states = { success: '✅ Uspešno', failure: '❌ Neuspešno', cancelled: 'Preklicano' };
+            const lines = [
+              marker,
+              '## Playwright E2E – Chromium',
+              'Opravilo E2E — ' + states[RESULT],
+              'Zagon testov — ' + (states[TESTS] || 'Ni se začel'),
+              `[Izvajanje GitHub Actions](${run}/attempts/${process.env.GITHUB_RUN_ATTEMPT})`,
+            ];
+            if (artifact(REPORT)) lines.push(`[HTML-poročilo](${REPORT})`);
+            if (artifact(VIDEO)) lines.push(`[Videoposnetki napak](${VIDEO})`);
+            else if (VIDEO_UPLOAD === 'failure') lines.push('Nalaganje videoposnetkov ni uspelo.');
+            else if (TESTS !== 'success') lines.push('Videoposnetek ni nastal.');
+            const body = lines.join('\n\n');
+            const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: issue_number });
+            if (pr.head.sha !== context.payload.pull_request.head.sha) return;
+            const comments = await github.paginate(github.rest.issues.listComments,
+              { ...repo, issue_number, per_page: 100 });
+            const prior = comments.find(c => c.user?.login === 'github-actions[bot]' &&
+              c.body?.startsWith(marker));
+            if (prior) {
+              await github.rest.issues.updateComment({ ...repo, comment_id: prior.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...repo, issue_number, body });
+            }
+
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    needs: [lint, build, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/dist
+
+      - name: Download backend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-build
+          path: backend
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile.deploy
+          push: true
+          tags: ghcr.io/teodorakruniic/getad-frontend:latest
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile.deploy
+          push: true
+          tags: ghcr.io/teodorakruniic/getad-backend:latest
+
+      - name: Deploy backend to Render
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_BACKEND_DEPLOY_HOOK }}
+        run: curl --fail --silent --show-error --retry 3 --request POST "$DEPLOY_HOOK"
+
+      - name: Deploy Docker frontend to Render
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_FRONTEND_DOCKER_DEPLOY_HOOK }}
+        run: curl --fail --silent --show-error --retry 3 --request POST "$DEPLOY_HOOK"
