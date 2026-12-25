@@ -22,7 +22,4 @@ test('E2E-01 Registracija, odjava in ponovna prijava z obstojno sejo', async ({ 
   await page.reload();
   await expect(identity).toBeVisible();
   await expect(page.getByRole('button', { name: 'Odjava' })).toBeVisible();
-
-  // ZAČASNO CI – namerni neuspeh samo za preverjanje videoposnetka.
-  expect(true).toBe(false);
 });
