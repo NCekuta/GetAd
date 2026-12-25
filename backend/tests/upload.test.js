@@ -2,6 +2,8 @@ import { expect, it, vi } from 'vitest';
 import path from 'node:path';
 import { sendUpload } from '../src/upload.js';
 
+// ZAČASNO CI – TODO: implement (samo za preverjanje pravila getad/shortcuts).
+
 it.each(['1700000000-100.png', '1700000000-101.mp4'])('serves %s only from uploads', name => {
   const res = { sendFile: vi.fn() };
   sendUpload(res, name);
