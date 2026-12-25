@@ -78,14 +78,31 @@ function check(mode) {
 async function start(folder, origin) {
   const child = fork(join(work, 'e2e/setup/server.js'), [folder], { cwd: join(work, folder), env });
   children.push(child);
+  let cause;
   for (let i = 0; i < 100 && child.exitCode === null && !interrupted; i++) {
     await delay(250);
     try {
       const res = await fetch(origin + '/api/health', { signal: AbortSignal.timeout(1000), redirect: 'error' });
       if ((await res.json()).ok) return;
-    } catch { /* Strežnik se zaganja. */ }
+      cause = new Error(`Strežnik še ni pripravljen (HTTP ${res.status}).`);
+    } catch (error) {
+      cause = error;
+    }
   }
-  throw new Error(`Zagon ni uspel: ${folder}`);
+  throw new Error(`Zagon ni uspel: ${folder}`, { cause });
+}
+
+function runPlaywright() {
+  try {
+    run('e2e', 'node_modules/@playwright/test/cli.js', 'test', ...process.argv.slice(3));
+  } finally {
+    // Posnetki in poročilo morajo preživeti tudi neuspešen zagon.
+    for (const folder of ['test-results', 'playwright-report']) {
+      const source = join(work, 'e2e', folder);
+      if (existsSync(source)) cpSync(source, join(root, 'e2e', folder, basename(work)), { recursive: true });
+    }
+    console.log('Rezultati:', basename(work));
+  }
 }
 
 async function startLocalDatabase() {
@@ -137,30 +154,22 @@ try {
   } else {
     await start('backend', localOrigin(port));
     await start('frontend', localOrigin(webPort));
-    if (playwright) {
-      try {
-        run('e2e', 'node_modules/@playwright/test/cli.js', 'test', ...process.argv.slice(3));
-      } finally {
-        // Posnetki in poročilo morajo preživeti tudi neuspešen zagon.
-        for (const folder of ['test-results', 'playwright-report']) {
-          const source = join(work, 'e2e', folder);
-          if (existsSync(source)) cpSync(source, join(root, 'e2e', folder, basename(work)), { recursive: true });
-        }
-        console.log('Rezultati:', basename(work));
-      }
-    } else {
-      check('health');
-    }
+    if (playwright) runPlaywright();
+    else check('health');
     if (process.argv.includes('--quality')) {
       for (const folder of ['frontend', 'backend']) {
-        for (const script of ['lint', 'test']) run(folder, npm, 'run', script);
+        run(folder, npm, 'run', 'lint');
+        run(folder, npm, 'run', 'test');
       }
       run('frontend', npm, 'run', 'build');
     }
   }
 } finally {
   await Promise.all(children.map(child => new Promise(done => {
-    if (child.exitCode !== null || child.signalCode) return done();
+    if (child.exitCode !== null || child.signalCode) {
+      done();
+      return;
+    }
     child.once('exit', done);
     child.kill();
   })));

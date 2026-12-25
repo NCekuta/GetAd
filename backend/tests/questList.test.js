@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -15,7 +16,7 @@ vi.mock('../src/db.js', () => ({
 
 let server;
 let baseUrl;
-const testSecret = 'quest-list-test-secret';
+const testSecret = randomBytes(32).toString('hex');
 const token = jwt.sign({ id: 1 }, testSecret);
 const rows = Array.from({ length: 13 }, (_, index) => ({
   id: 13 - index,
@@ -38,7 +39,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (server?.listening) await new Promise((resolve) => server.close(resolve));
+  if (server?.listening) await new Promise((resolve) => { server.close(resolve); });
   vi.unstubAllEnvs();
 });
 

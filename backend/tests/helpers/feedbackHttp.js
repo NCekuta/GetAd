@@ -23,7 +23,9 @@ export async function startFeedbackServer() {
   });
   const base = `http://127.0.0.1:${server.address().port}/api`;
   return {
-    close: () => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
+    close: () => new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    }),
     request(path, { user, cookie, method = 'GET', body, raw, type = 'application/json' } = {}) {
       const headers = {};
       if (user) headers.cookie = `token=${jwt.sign({ id: user }, process.env.JWT_SECRET)}`;

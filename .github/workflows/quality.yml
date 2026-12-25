@@ -1,0 +1,118 @@
+name: GetAd Quality
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: getad-quality-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Quality tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Prepare reports and project ESLint
+        run: |
+          mkdir -p "$RUNNER_TEMP"/reports/{eslint,jscpd,semgrep,trivy}
+          npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
+          npm ci --prefix backend --ignore-scripts --no-audit --no-fund
+      # oxsecurity/megalinter@8fbdead70d1409964ab3d5afa885e18ee85388bb (v9.4.0)
+      # ci.mjs verifies the revision label on the digest-pinned image.
+      - name: Pull MegaLinter
+        if: ${{ !cancelled() }}
+        run: docker pull ghcr.io/oxsecurity/megalinter@sha256:ed944524cb36342a3693f5297ab92aef7188beff0a20a396fe9e90b4dcbbacfb
+      - name: Run eslint
+        id: eslint
+        if: ${{ !cancelled() }}
+        run: |
+          dir="$RUNNER_TEMP/reports/eslint"
+          mkdir -p "$dir"
+          node scripts/quality/ci.mjs eslint "$BASE_SHA" "$dir" 2>&1 | tee "$dir/tool.log"
+          test -s "$dir/result.json"
+      - name: Run jscpd
+        id: jscpd
+        if: ${{ !cancelled() }}
+        run: |
+          dir="$RUNNER_TEMP/reports/jscpd"
+          mkdir -p "$dir"
+          node scripts/quality/ci.mjs jscpd "$BASE_SHA" "$dir" 2>&1 | tee "$dir/tool.log"
+          test -s "$dir/result.json"
+      - name: Run semgrep
+        id: semgrep
+        if: ${{ !cancelled() }}
+        run: |
+          dir="$RUNNER_TEMP/reports/semgrep"
+          mkdir -p "$dir"
+          node scripts/quality/ci.mjs semgrep "$BASE_SHA" "$dir" 2>&1 | tee "$dir/tool.log"
+          test -s "$dir/result.json"
+      - name: Run trivy
+        id: trivy
+        if: ${{ !cancelled() }}
+        run: |
+          dir="$RUNNER_TEMP/reports/trivy"
+          mkdir -p "$dir"
+          node scripts/quality/ci.mjs trivy "$BASE_SHA" "$dir" 2>&1 | tee "$dir/tool.log"
+          test -s "$dir/result.json"
+      - name: Upload eslint
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: quality-${{ github.run_attempt }}-eslint-${{ steps.eslint.outputs.result || 'error-0-0' }}
+          path: ${{ runner.temp }}/reports/eslint/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload jscpd
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: quality-${{ github.run_attempt }}-jscpd-${{ steps.jscpd.outputs.result || 'error-0-0' }}
+          path: ${{ runner.temp }}/reports/jscpd/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload semgrep
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: quality-${{ github.run_attempt }}-semgrep-${{ steps.semgrep.outputs.result || 'error-0-0' }}
+          path: ${{ runner.temp }}/reports/semgrep/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload trivy
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: quality-${{ github.run_attempt }}-trivy-${{ steps.trivy.outputs.result || 'error-0-0' }}
+          path: ${{ runner.temp }}/reports/trivy/
+          if-no-files-found: error
+          retention-days: 7
+
+  required:
+    name: MegaLinter
+    if: always()
+    needs: scan
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require successful checks and uploads
+        env:
+          RESULT: ${{ needs.scan.result }}
+        run: test "$RESULT" = success

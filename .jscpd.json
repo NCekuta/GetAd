@@ -1,0 +1,26 @@
+{
+  "threshold": 5,
+  "minLines": 8,
+  "minTokens": 70,
+  "reporters": [
+    "console",
+    "json"
+  ],
+  "ignore": [
+    "**/*.yml",
+    "**/*.json",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/backend-build/**",
+    "**/coverage/**",
+    "**/generated/**",
+    "**/.prisma/**",
+    "**/playwright-report/**",
+    "**/test-results/**",
+    "**/blob-report/**",
+    "**/megalinter-reports/**",
+    "**/*.min.js",
+    "**/*.generated.js"
+  ]
+}

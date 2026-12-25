@@ -1,0 +1,17 @@
+rules:
+  - id: getad-prisma-unsafe-raw
+    languages: [javascript]
+    severity: ERROR
+    message: Uporabi parametrizirano poizvedbo Prisma.
+    pattern-either:
+      - pattern: $DB.$queryRawUnsafe(...)
+      - pattern: $DB.$executeRawUnsafe(...)
+  - id: getad-unfinished
+    languages: [javascript]
+    severity: ERROR
+    message: Dokončaj implementacijo pred združitvijo.
+    patterns:
+      - pattern: throw new Error($MSG)
+      - metavariable-regex:
+          metavariable: $MSG
+          regex: "(?i).?(not implemented|todo|ni implementirano)"

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import prisma from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { filePath } from '../upload.js';
+import { sendUpload } from '../upload.js';
 import { feedbackSelect, privateNoStore } from '../submissionFeedback.js';
 
 const router = Router();
@@ -82,7 +82,7 @@ router.get('/:id/video', requireAuth(), async (req, res) => {
   }
 
   // sendFile podpira tudi pošiljanje po delih (Range), zato lahko v predvajalniku previjamo
-  res.sendFile(filePath(submission.video_path));
+  sendUpload(res, submission.video_path);
 });
 
 export default router;
