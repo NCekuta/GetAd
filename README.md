@@ -5,6 +5,10 @@
 
 Uporabniške vloge: **podjetje**, **ustvarjalec** in **administrator**.
 
+### Skladnost s specifikacijami in ADR-ji
+
+Po združitvi PR v `main` workflow **GetAd Spec and ADR Compliance** pripravi povzetek v GitHub Actions. Ob dokazani kršitvi lahko odpre en issue z oznako v naslovu `[Skladnost]`. Nejasne zahteve prikaže ločeno. Za lokalni pregled brez objave uporabi `$check-spec-adr-compliance Preglej združeni PR #11`. [Nastavitve in preverjanje](docs/specs/006-spec-adr-compliance/plan.md).
+
 ### Varnost konfiguracije agenta
 
 Ob spremembi navodil, skillov ali konfiguracije Codex na PR v `main` se zažene cfgaudit 1.24.0. Rezultat in povezava do poročila sta v komentarju PR. Lokalno z Node.js 24 in Dockerjem v korenu zaženi `node .github/scripts/agent-security.mjs`. Skripta pregleda različice datotek iz indeksa Git in izpiše pot do poročila. [Obseg, omejitve in testi](docs/specs/005-agent-security/plan.md).
