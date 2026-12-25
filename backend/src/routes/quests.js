@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import prisma from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { uploadImage, uploadVideo, filePath, deleteFile } from '../upload.js';
+import { uploadImage, uploadVideo, sendUpload, deleteFile } from '../upload.js';
 import { createFeedback, feedbackSelect, privateNoStore } from '../submissionFeedback.js';
 
 const router = Router();
@@ -59,6 +59,16 @@ const questSorts = {
   deadline_asc: { deadline: 'asc' },
 };
 
+function readPagination(page) {
+  const pageNumber = Number(page);
+  const skip = (pageNumber - 1) * questPageSize;
+  if (page !== undefined && (!/^\d+$/.test(page) || pageNumber < 1
+    || !Number.isSafeInteger(pageNumber) || skip > maxQuestOffset)) {
+    return { error: 'Stran mora biti veljavno pozitivno celo število.' };
+  }
+  return { pageNumber, skip };
+}
+
 function readQuestListQuery(query) {
   const { q = '', minReward, maxReward, deadlineTo, sort = 'newest', page } = query;
   if ([q, minReward, maxReward, deadlineTo, sort, page].some(
@@ -88,13 +98,9 @@ function readQuestListQuery(query) {
   }
   if (!Object.hasOwn(questSorts, sort)) return { error: 'Neveljavna razvrstitev.' };
 
-  const pageNumber = Number(page);
-  const skip = (pageNumber - 1) * questPageSize;
-  if (page !== undefined && (!/^\d+$/.test(page) || pageNumber < 1
-    || !Number.isSafeInteger(pageNumber) || skip > maxQuestOffset)) {
-    return { error: 'Stran mora biti veljavno pozitivno celo število.' };
-  }
-  return { term, min, max, deadline, sort, pageNumber, skip };
+  const pagination = readPagination(page);
+  if (pagination.error) return pagination;
+  return { term, min, max, deadline, sort, ...pagination };
 }
 
 // Seznam odprtih questov (US-16, WF-01).
@@ -267,7 +273,7 @@ router.get('/:id/images/:assetId', requireAuth(), async (req, res) => {
     return res.status(404).json({ error: 'Slika ne obstaja.' });
   }
 
-  res.sendFile(filePath(asset.file_path));
+  sendUpload(res, asset.file_path);
 });
 
 // Brisanje slike: samo lastnik, samo osnutek

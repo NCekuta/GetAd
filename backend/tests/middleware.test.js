@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
@@ -17,7 +18,7 @@ import prisma from '../src/db.js';
 import { requireAuth } from '../src/middleware/auth.js';
 import { closeExpiredQuests } from '../src/middleware/closeExpired.js';
 
-const JWT_SECRET = 'test-secret';
+const JWT_SECRET = randomBytes(32).toString('hex');
 
 function createResponse() {
   const res = {
