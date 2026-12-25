@@ -1,23 +1,38 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useAuth } from '../AuthContext.jsx';
+import { useAuth } from '../auth-context.js';
 import { statusNames } from '../questStatus.js';
 import { timeLeft } from '../timeLeft.js';
 import SubmissionForm from '../components/SubmissionForm.jsx';
 import MySubmission from '../components/MySubmission.jsx';
 import QuestCover from '../components/QuestCover.jsx';
+import { apiUrl } from '../api.js';
 
 // Stran questa: opis, zahteve, nagrada, rok in slike (US-04, WF-02)
 export default function QuestDetail() {
   const { id } = useParams();
   const { user } = useAuth();
+  if (!user) return null;
+  return <QuestDetailView key={`${user.id}:${user.role}:${id}`} id={id} user={user} />;
+}
+
+function QuestDetailView({ id, user }) {
   const [quest, setQuest] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch(`/api/quests/${id}`)
-      .then((res) => res.json())
-      .then((data) => (data.error ? setError(data.error) : setQuest(data)));
+    const controller = new AbortController();
+    fetch(`/api/quests/${id}`, { signal: controller.signal })
+      .then(async (res) => {
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+        if (res.ok) setQuest(data);
+        else setError(data.error || 'Questa ni bilo mogoče naložiti.');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Questa ni bilo mogoče naložiti.');
+      });
+    return () => controller.abort();
   }, [id]);
 
   if (error) return <p>{error}</p>;
@@ -76,9 +91,18 @@ export default function QuestDetail() {
               <h2 className="font-hand font-bold text-xl mb-2">Referenčne slike</h2>
               <div className="grid grid-cols-3 gap-2">
                 {quest.assets.map((img) => (
-                  <a key={img.id} href={`/api/quests/${quest.id}/images/${img.id}`} target="_blank">
-                    <img src={`/api/quests/${quest.id}/images/${img.id}`} alt={img.original_name} className="w-full h-28 object-cover rounded-lg" />
-                  </a>
+                  <a
+                  key={img.id}
+                  href={apiUrl(`/api/quests/${quest.id}/images/${img.id}`)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <img
+                    src={apiUrl(`/api/quests/${quest.id}/images/${img.id}`)}
+                    alt={img.original_name}
+                    className="w-full h-28 object-cover rounded-lg"
+                  />
+                </a>
                 ))}
               </div>
             </section>
@@ -86,7 +110,7 @@ export default function QuestDetail() {
         </div>
 
         {/* Desni stolpec samo za ustvarjalca: njegova oddaja ali obrazec za oddajo */}
-        {user.role === 'creator' && <CreatorPanel quest={quest} onChange={(s) => setQuest({ ...quest, my_submission: s })} />}
+        {user.role === 'creator' && <CreatorPanel quest={quest} onChange={(s) => setQuest((current) => ({ ...current, my_submission: s }))} />}
       </div>
     </div>
   );
@@ -104,3 +128,4 @@ function CreatorPanel({ quest, onChange }) {
 
   return <SubmissionForm questId={quest.id} onSubmitted={onChange} />;
 }
+

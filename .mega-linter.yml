@@ -1,0 +1,33 @@
+# oxsecurity/megalinter@8fbdead70d1409964ab3d5afa885e18ee85388bb (v9.4.0)
+# Run via scripts/quality/run.mjs. ESLint 10 runs from the two project installs.
+ENABLE_LINTERS:
+  - COPYPASTE_JSCPD
+  - REPOSITORY_SEMGREP
+  - REPOSITORY_TRIVY
+VALIDATE_ALL_CODEBASE: true
+APPLY_FIXES: none
+DISABLE_ERRORS: false
+FAIL_IF_MISSING_LINTER_IN_FLAVOR: true
+GITHUB_COMMENT_REPORTER: false
+ADDITIONAL_EXCLUDED_DIRECTORIES:
+  - node_modules
+  - dist
+  - build
+  - backend-build
+  - coverage
+  - generated
+  - .prisma
+  - playwright-report
+  - test-results
+  - blob-report
+  - megalinter-reports
+COPYPASTE_JSCPD_CONFIG_FILE: .jscpd.json
+REPOSITORY_SEMGREP_RULESETS:
+  - p/javascript
+  - p/react
+  - p/expressjs
+  - p/nodejs
+  - .semgrep/getad.yml
+REPOSITORY_SEMGREP_ARGUMENTS: "--metrics=off --strict"
+REPOSITORY_TRIVY_ARGUMENTS: "--include-dev-deps --severity HIGH,CRITICAL --no-progress --cache-dir /cache"
+REPOSITORY_TRIVY_DISABLE_ERRORS: false
