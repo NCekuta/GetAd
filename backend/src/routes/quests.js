@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import prisma from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { uploadImage, uploadVideo, filePath, deleteFile } from '../upload.js';
+import { uploadImage, uploadVideo, sendUpload, deleteFile } from '../upload.js';
+import { createFeedback, feedbackSelect, privateNoStore } from '../submissionFeedback.js';
 
 const router = Router();
 
@@ -50,16 +51,87 @@ function canViewQuest(quest, user) {
   return isOwner || isPublished || user.role === 'admin';
 }
 
-// Seznam odprtih questov (US-04, WF-01), najnovejši prvi.
+const questPageSize = 12;
+const maxQuestOffset = 2_147_483_647; // Največji predznačeni 32-bitni odmik.
+const questSorts = {
+  newest: { created_at: 'desc' },
+  reward_desc: { reward_amount: 'desc' },
+  deadline_asc: { deadline: 'asc' },
+};
+
+function readPagination(page) {
+  const pageNumber = Number(page);
+  const skip = (pageNumber - 1) * questPageSize;
+  if (page !== undefined && (!/^\d+$/.test(page) || pageNumber < 1
+    || !Number.isSafeInteger(pageNumber) || skip > maxQuestOffset)) {
+    return { error: 'Stran mora biti veljavno pozitivno celo število.' };
+  }
+  return { pageNumber, skip };
+}
+
+function readQuestListQuery(query) {
+  const { q = '', minReward, maxReward, deadlineTo, sort = 'newest', page } = query;
+  if ([q, minReward, maxReward, deadlineTo, sort, page].some(
+    (value) => value !== undefined && typeof value !== 'string',
+  )) {
+    return { error: 'Vsak parameter seznama mora imeti eno vrednost.' };
+  }
+  const term = q.trim();
+  if (term.length > 120) return { error: 'Iskalni izraz ima lahko največ 120 znakov.' };
+
+  const rewards = [minReward, maxReward].filter((value) => value !== undefined);
+  if (rewards.some((value) => !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) || !Number.isFinite(Number(value)))) {
+    return { error: 'Meji nagrade morata biti nenegativni decimalni števili.' };
+  }
+  const min = minReward === undefined ? undefined : Number(minReward);
+  const max = maxReward === undefined ? undefined : Number(maxReward);
+  if (min > max) return { error: 'Najnižja nagrada ne sme presegati najvišje.' };
+
+  let deadline;
+  if (deadlineTo !== undefined) {
+    const calendarDate = new Date(`${deadlineTo}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(deadlineTo) || Number.isNaN(calendarDate.getTime())
+      || calendarDate.toISOString().slice(0, 10) !== deadlineTo) {
+      return { error: 'Najpoznejši rok mora biti veljaven datum v obliki LLLL-MM-DD.' };
+    }
+    deadline = new Date(`${deadlineTo}T23:59:59.999`);
+  }
+  if (!Object.hasOwn(questSorts, sort)) return { error: 'Neveljavna razvrstitev.' };
+
+  const pagination = readPagination(page);
+  if (pagination.error) return pagination;
+  return { term, min, max, deadline, sort, ...pagination };
+}
+
+// Seznam odprtih questov (US-16, WF-01).
 // Vidijo ga ustvarjalci in admin; podjetje ima samo svoje queste (/mine).
 // Za kartico potrebujemo ime podjetja in prvo sliko.
 router.get('/', requireAuth('creator', 'admin'), async (req, res) => {
-  const quests = await prisma.quest.findMany({
-    where: { status: 'open' },
+  const filters = readQuestListQuery(req.query);
+  if (filters.error) return res.status(400).json({ error: filters.error });
+
+  const { term, min, max, deadline, sort, pageNumber, skip } = filters;
+  const where = { status: 'open', deadline: { gte: new Date() } };
+  if (deadline) where.deadline.lte = deadline;
+  if (min !== undefined || max !== undefined) {
+    where.reward_amount = { gte: min, lte: max };
+  }
+  if (term) {
+    const match = { contains: term.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' };
+    where.OR = [{ title: match }, { description: match }];
+  }
+  const query = {
+    where,
     include: { company: { select: { name: true } }, assets: { take: 1 } },
-    orderBy: { created_at: 'desc' },
-  });
-  res.json(quests);
+    orderBy: [questSorts[sort], { id: 'desc' }],
+  };
+  if (req.query.page === undefined) return res.json(await prisma.quest.findMany(query));
+
+  const [quests, total] = await Promise.all([
+    prisma.quest.findMany({ ...query, skip, take: questPageSize }),
+    prisma.quest.count({ where }),
+  ]);
+  res.json({ quests, page: pageNumber, pageSize: questPageSize, total, totalPages: Math.ceil(total / questPageSize) });
 });
 
 // Ustvarjanje questa – shrani se kot osnutek (draft)
@@ -88,7 +160,7 @@ router.get('/mine', requireAuth('company'), async (req, res) => {
 });
 
 // Podrobnosti questa (WF-02) – uporablja jih tudi obrazec za urejanje
-router.get('/:id', requireAuth(), async (req, res) => {
+router.get('/:id', privateNoStore, requireAuth(), async (req, res) => {
   const quest = await prisma.quest.findUnique({
     where: { id: Number(req.params.id) },
     include: {
@@ -107,6 +179,7 @@ router.get('/:id', requireAuth(), async (req, res) => {
   if (req.user.role === 'creator') {
     mySubmission = await prisma.submission.findUnique({
       where: { quest_id_creator_id: { quest_id: quest.id, creator_id: req.user.id } },
+      include: { feedback: { select: feedbackSelect } },
     });
   }
 
@@ -200,7 +273,7 @@ router.get('/:id/images/:assetId', requireAuth(), async (req, res) => {
     return res.status(404).json({ error: 'Slika ne obstaja.' });
   }
 
-  res.sendFile(filePath(asset.file_path));
+  sendUpload(res, asset.file_path);
 });
 
 // Brisanje slike: samo lastnik, samo osnutek
@@ -266,7 +339,9 @@ router.post(
 
 // Odobrene oddaje na questu za podjetje (US-07, WF-04).
 // Podjetje vidi samo odobrene oddaje (US-05) in samo na svojih questih.
-router.get('/:id/submissions', requireAuth('company'), async (req, res) => {
+router.post('/:questId/submissions/:submissionId/feedback', privateNoStore, requireAuth('company'), createFeedback);
+
+router.get('/:id/submissions', privateNoStore, requireAuth('company'), async (req, res) => {
   const quest = await findOwnQuest(req.params.id, req.user.id);
   if (!quest) {
     return res.status(404).json({ error: 'Quest ne obstaja.' });
@@ -274,10 +349,18 @@ router.get('/:id/submissions', requireAuth('company'), async (req, res) => {
 
   const submissions = await prisma.submission.findMany({
     where: { quest_id: quest.id, status: 'approved' },
-    include: { creator: { select: { display_name: true } } },
+    include: {
+      creator: { select: { display_name: true } },
+      feedback: { select: { ...feedbackSelect, author_company_id: true } },
+    },
     orderBy: { created_at: 'asc' },
   });
-  res.json(submissions);
+  res.json(submissions.map(({ feedback, ...submission }) => ({
+    ...submission,
+    feedback: feedback?.author_company_id === quest.company.id
+      ? { comment: feedback.comment, created_at: feedback.created_at }
+      : null,
+  })));
 });
 
 // Izbor zmagovalca (US-07): samo lastnik, quest v stanju judging, samo odobrena oddaja.

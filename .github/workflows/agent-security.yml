@@ -1,0 +1,33 @@
+name: GetAd Agent Security
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'AGENTS.md'
+      - '.agents/skills/**'
+      - '.codex/config.toml'
+      - '.codex/hooks.json'
+      - '.codex/hooks/**'
+      - '.codex/rules/**'
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - id: audit
+        run: node .github/scripts/agent-security.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: agent-audit-${{ github.run_attempt }}-${{ steps.audit.outputs.counts || 'error' }}
+          path: ${{ runner.temp }}/agent-report.json
+          if-no-files-found: error
+          retention-days: 7
